@@ -1,0 +1,4 @@
+// ESP32 Gaming Machine - WiFi Configuration
+const char* WIFI_SSID = "Niru";                    // Your WiFi name
+const char* WIFI_PASS = "niru@1234";               // Your WiFi password
+const char* API_BASE = "http://10.95.158.49:5000"; // Your computer's IP + gaming server port

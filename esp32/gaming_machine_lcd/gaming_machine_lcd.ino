@@ -10,7 +10,7 @@ const char* WIFI_SSID = "Niru";
 const char* WIFI_PASS = "niru@1234";
 
 // Gaming machine API - UPDATE with your computer's IP address
-const char* API_BASE = "http://10.169.177.49:5000"; // Gaming machine runs on port 5000
+const char* API_BASE = "http://10.95.158.49:5000"; // Gaming machine runs on port 5000
 const char* DEVICE_ID = "esp32-gaming-1";
 
 // RC522 Pins (SDA, SCK, MOSI, MISO, RST)
@@ -138,17 +138,40 @@ void setup() {
 }
 
 void showReadyScreen() {
+  static int screenCycle = 0;
+  static unsigned long lastCycle = 0;
+
+  // Cycle through different welcome messages every 3 seconds
+  if (millis() - lastCycle > 3000) {
+    lastCycle = millis();
+    screenCycle = (screenCycle + 1) % 3;
+  }
+
   lcd.clear();
   lcd.setCursor(0, 0);
-  lcd.print("Scan Your Card");
-  lcd.setCursor(0, 1);
-  lcd.print("To Start Gaming");
+
+  switch (screenCycle) {
+    case 0:
+      lcd.print("Scan Your Card");
+      lcd.setCursor(0, 1);
+      lcd.print("To Start Gaming");
+      break;
+    case 1:
+      lcd.print("Welcome to Arcade!");
+      lcd.setCursor(0, 1);
+      lcd.print("Game: Rs.10/min");
+      break;
+    case 2:
+      lcd.print("Gaming Machine");
+      lcd.setCursor(0, 1);
+      lcd.print("Ready for Play!");
+      break;
+  }
 }
 
 void showCardInfo(String cardId, String playerName, int balance, bool eligible) {
+  // First line: Player name (truncated if needed)
   lcd.clear();
-  
-  // First line: Player name or Card ID
   lcd.setCursor(0, 0);
   if (playerName.length() > 0 && playerName != "Unknown") {
     if (playerName.length() > 16) {
@@ -157,17 +180,18 @@ void showCardInfo(String cardId, String playerName, int balance, bool eligible) 
       lcd.print(playerName);
     }
   } else {
-    lcd.print("Card: " + cardId.substring(0, 10));
+    lcd.print("Card: " + cardId.substring(0, 11));
   }
-  
-  // Second line: Balance and status
+
+  // Second line: Balance and status with game cost
   lcd.setCursor(0, 1);
   lcd.print("Rs." + String(balance));
-  
+
   if (eligible) {
-    lcd.setCursor(10, 1);
+    lcd.setCursor(8, 1);
+    lcd.print("Cost:10");
+    lcd.setCursor(15, 1);
     lcd.write(0); // Happy face
-    lcd.print("READY");
   } else {
     lcd.setCursor(10, 1);
     lcd.write(1); // Sad face
@@ -177,30 +201,38 @@ void showCardInfo(String cardId, String playerName, int balance, bool eligible) 
 
 void showGameStarted(String sessionId, int newBalance) {
   gameStartTime = millis(); // Record game start time
-  
+
   lcd.clear();
   lcd.setCursor(0, 0);
   lcd.print("GAME STARTED!");
   lcd.setCursor(0, 1);
-  lcd.print("Balance: Rs." + String(newBalance));
+  lcd.print("New Bal: Rs." + String(newBalance));
   delay(2000);
-  
-  // Show game active screen with timer
+
+  // Show game active screen with player name
   showGameActive();
 }
 
 void showGameActive() {
   if (!gameActive) return;
-  
+
   unsigned long elapsed = millis() - gameStartTime;
   unsigned long remaining = GAME_DURATION - elapsed;
-  
+
   if (remaining > 0) {
     int secondsLeft = remaining / 1000;
-    
+
     lcd.clear();
     lcd.setCursor(0, 0);
-    lcd.print("GAME ACTIVE");
+    // Show player name or session ID
+    if (currentPlayerName.length() > 0 && currentPlayerName != "Unknown") {
+      String displayName = currentPlayerName.length() > 10 ?
+        currentPlayerName.substring(0, 7) + "..." : currentPlayerName;
+      lcd.print(displayName + " - Game");
+    } else {
+      lcd.print("Card " + currentCardId.substring(0, 6));
+    }
+
     lcd.setCursor(0, 1);
     lcd.print("Time: ");
     if (secondsLeft < 10) lcd.print("0");
@@ -212,15 +244,33 @@ void showGameActive() {
 void showGameEnded() {
   gameActive = false;
   gameStartTime = 0;
-  currentSessionId = "";
-  
+
+  // Show session summary
   lcd.clear();
   lcd.setCursor(0, 0);
   lcd.print("TIME UP!");
   lcd.setCursor(0, 1);
-  lcd.print("Game Ended");
-  delay(3000);
-  
+  lcd.print("Session Complete");
+  delay(2000);
+
+  // Show final balance if we have it
+  if (currentCardId.length() > 0) {
+    // We don't have the final balance from the API response, but we can show the player name
+    lcd.clear();
+    lcd.setCursor(0, 0);
+    if (currentPlayerName.length() > 0 && currentPlayerName != "Unknown") {
+      String displayName = currentPlayerName.length() > 12 ?
+        currentPlayerName.substring(0, 9) + "..." : currentPlayerName;
+      lcd.print(displayName + " Done!");
+    } else {
+      lcd.print("Game Complete!");
+    }
+    lcd.setCursor(0, 1);
+    lcd.print("Thank You!");
+    delay(3000);
+  }
+
+  currentSessionId = "";
   showReadyScreen();
 }
 
